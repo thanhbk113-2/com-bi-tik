@@ -1,0 +1,21 @@
+# Hướng dẫn cho agent
+
+## Tổng quan
+
+Đây là ứng dụng web tiếng Việt triển khai trên Vercel: giao diện và logic ghép media nằm trong `index.html`; các API serverless dùng CommonJS nằm trong `api/`. Frontend lấy metadata qua `/api/bilibili` và `/api/tiktok`, tải media qua `/api/proxy`, rồi ghép MP3 vào MP4 bằng FFmpeg WebAssembly trong trình duyệt.
+
+## Quy ước khi thay đổi
+
+- Giữ nguyên cách triển khai hiện tại: không thêm framework, bước build hoặc dependency nếu yêu cầu không cần đến.
+- Các function trong `api/` theo mẫu `module.exports = async (req, res) => ...`; giữ định dạng phản hồi JSON và mã trạng thái nhất quán với endpoint hiện có.
+- `api/proxy.js` giới hạn hostname nguồn bằng allowlist. Nếu cần hỗ trợ CDN khác, chỉ thêm hostname cần thiết và giữ kiểm tra HTTPS; không mở proxy thành URL tùy ý.
+- Không đưa cookie, token hay thông tin nhạy cảm vào mã nguồn. Cookie Bilibili tùy chọn được đọc từ biến môi trường `BILI_COOKIE`.
+- Frontend hiện viết trực tiếp trong `index.html`, dùng JavaScript thuần và nhãn/thông báo tiếng Việt. Giữ các luồng tiến trình, lỗi, tải xuống và xem trước hiện có khi sửa giao diện hoặc xử lý media.
+- FFmpeg WebAssembly và các API nguồn được tải từ dịch vụ bên ngoài; thay đổi phiên bản hoặc URL có thể ảnh hưởng khả năng tải/ghép media.
+- Cập nhật `README.md` khi thay đổi endpoint, cấu hình, cách chạy hoặc tính năng chính.
+
+## Kiểm tra
+
+- Chưa có script build, linter hoặc test được khai báo trong `package.json`.
+- Khi sửa frontend, kiểm tra thủ công các luồng Bilibili, TikTok và ghép media trên môi trường Vercel tương thích.
+- Khi sửa API, xác minh đầu vào không hợp lệ trả lỗi phù hợp, phản hồi thành công giữ đúng cấu trúc và proxy vẫn từ chối host ngoài allowlist.
