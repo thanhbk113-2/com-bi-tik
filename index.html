@@ -62,7 +62,6 @@
   <a id="outDl" class="btn" download="merged.mp4" hidden>Tải video đã ghép</a>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const S = { video: null, vDur: 0, audio: null, aDur: 0 }; // video/audio là Blob đã tải về
@@ -168,43 +167,70 @@ $('tkGo').onclick = async () => {
 const plan = (A, V, fill) => ({ loops: fill && V < A ? Math.ceil(A / V) - 1 : 0 });
 console.assert(plan(50, 30, true).loops === 1 && plan(100, 30, true).loops === 3 && plan(20, 30, true).loops === 0 && plan(50, 30, false).loops === 0);
 
-let step = '', logs = [], busy = false, label = 'Đang ghép';
+let step = '', logs = [], busy = false, label = 'Đang ghép', outObj;
 // lỗi từ worker ffmpeg có thể rỗng hoặc không phải Error; luôn ra chữ để còn biết đường sửa
 const errText = e => (e && e.message) || (typeof e === 'string' && e) || (e && e.name) || (() => { try { return JSON.stringify(e); } catch { return ''; } })() || 'lỗi không rõ';
 const FF_SIZE = 32.5e6; // shortcut: cỡ ước lượng core+worker để tính %, chỉnh khi đổi phiên bản ffmpeg
-let ffP;
-const loadFF = () => ffP || (ffP = initFF().catch(e => { ffP = null; throw e; })); // dùng chung 1 lần tải cho preload và nút Ghép
+let ffP, ffLibP;
+const loadFF = () => ffP || (ffP = initFF().catch(e => { ffP = null; throw e; }));
+function loadFFmpegLibrary() {
+  if (window.FFmpegWASM) return Promise.resolve();
+  return ffLibP || (ffLibP = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js';
+    script.onload = resolve;
+    script.onerror = () => {
+      ffLibP = null;
+      script.remove();
+      reject(new Error('Không tải được thư viện FFmpeg'));
+    };
+    document.head.append(script);
+  }));
+}
 async function initFF() {
-  const { FFmpeg } = FFmpegWASM;
+  await loadFFmpegLibrary();
+  if (!window.FFmpegWASM) throw new Error('Thư viện FFmpeg không khởi tạo đúng');
+  const { FFmpeg } = window.FFmpegWASM;
   const core = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm'; // worker chạy dạng module nên cần core ESM, UMD báo 'failed to import'
   const lib = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd';
   // worker cross-origin phải qua blob
   const files = [[`${lib}/814.ffmpeg.js`, 'text/javascript'], [`${core}/ffmpeg-core.js`, 'text/javascript'], [`${core}/ffmpeg-core.wasm`, 'application/wasm']];
   const got = files.map(() => 0);
-  const urls = await Promise.all(files.map(async ([u, type], i) => {
+  const blobs = await Promise.all(files.map(async ([u], i) => {
     const b = await download(u, g => {
       got[i] = g;
-      bar('mergeBar', pctOf(Math.min(got.reduce((x, y) => x + y, 0), FF_SIZE * 0.99), FF_SIZE), busy ? 'Chuẩn bị ffmpeg' : 'Tải sẵn ffmpeg');
+      bar('mergeBar', pctOf(Math.min(got.reduce((x, y) => x + y, 0), FF_SIZE * 0.99), FF_SIZE), 'Chuẩn bị ffmpeg');
     });
-    return URL.createObjectURL(new Blob([b], { type }));
+    return b;
   }));
-  const ff = new FFmpeg();
-  ff.on('log', ({ message }) => { logs.push(message); if (logs.length > 6) logs.shift(); });
-  ff.on('progress', ({ progress }) => bar('mergeBar', progress * 100, label));
-  await ff.load({ classWorkerURL: urls[0], coreURL: urls[1], wasmURL: urls[2] });
-  if (!busy) bar('mergeBar', false);
-  return ff;
+  const urls = blobs.map((blob, i) => URL.createObjectURL(new Blob([blob], { type: files[i][1] })));
+  try {
+    const ff = new FFmpeg();
+    ff.on('log', ({ message }) => { logs.push(message); if (logs.length > 6) logs.shift(); });
+    ff.on('progress', ({ progress }) => bar('mergeBar', progress * 100, label));
+    await ff.load({ classWorkerURL: urls[0], coreURL: urls[1], wasmURL: urls[2] });
+    return ff;
+  } finally {
+    urls.forEach(url => URL.revokeObjectURL(url));
+  }
 }
-loadFF().catch(() => bar('mergeBar', false)); // tải sẵn lúc mở trang; lỗi thật sẽ hiện khi bấm Ghép
 
 $('merge').onclick = async () => {
+  if (outObj) URL.revokeObjectURL(outObj);
+  outObj = null;
+  $('outVideo').removeAttribute('src'); $('outVideo').load();
+  $('outDl').removeAttribute('href');
   busy = true; $('merge').disabled = true; $('outVideo').hidden = true; $('outDl').hidden = true; say('mergeMsg', '');
+  let f;
+  const tempFiles = new Set();
   try {
     logs = []; step = 'tải ffmpeg';
     bar('mergeBar', null, 'Chuẩn bị ffmpeg');
-    const f = await loadFF();
+    f = await loadFF();
     step = 'nạp video + mp3'; bar('mergeBar', null, 'Nạp video + mp3');
+    tempFiles.add('v.mp4');
     await f.writeFile('v.mp4', new Uint8Array(await S.video.arrayBuffer()));
+    tempFiles.add('a.mp3');
     await f.writeFile('a.mp3', new Uint8Array(await S.audio.arrayBuffer()));
 
     const fill = $('fill').checked, A = limit();
@@ -217,26 +243,43 @@ $('merge').onclick = async () => {
     const mk = v => ['-stream_loop', String(loops), '-i', 'v.mp4', '-i', 'a.mp3',
       '-map', '0:v:0', '-map', '1:a:0', '-t', String(A), ...venc[v], '-c:a', 'aac',
       ...(fill ? [] : ['-shortest']), '-movflags', '+faststart', 'out.mp4'];
+    tempFiles.add('out.mp4');
     step = 'ghép nhanh (copy)'; label = 'Đang ghép nhanh'; bar('mergeBar', 0, label);
     let data;
     try { if (await f.exec(mk('copy')) === 0) data = await f.readFile('out.mp4'); } catch {}
     if (!data || data.length < 1000) {
       say('mergeMsg', 'Ghép nhanh không được, chuyển sang mã hóa lại (chậm hơn)...');
       step = 'ghép (mã hóa lại)'; label = 'Mã hóa lại'; bar('mergeBar', 0, label);
-      try { await f.deleteFile('out.mp4'); } catch {}
+      if ((await f.listDir('/')).some(file => file.name === 'out.mp4')) await f.deleteFile('out.mp4');
       const code = await f.exec(mk('enc'));
       if (code !== 0) throw new Error('ffmpeg lỗi, mã ' + code);
       step = 'đọc kết quả';
       data = await f.readFile('out.mp4');
     }
 
-    const url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
-    $('outVideo').src = url; $('outVideo').hidden = false;
-    $('outDl').href = url; $('outDl').hidden = false;
+    outObj = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
+    $('outVideo').src = outObj; $('outVideo').hidden = false;
+    $('outDl').href = outObj; $('outDl').hidden = false;
     say('mergeMsg', 'Xong.');
-    for (const n of ['v.mp4', 'a.mp3', 'out.mp4']) await f.deleteFile(n);
   } catch (e) { say('mergeMsg', `Lỗi ở bước "${step}": ${errText(e)}\n${logs.join('\n')}`, true); }
-  bar('mergeBar', false); busy = false; refresh();
+  finally {
+    const cleanupErrors = [];
+    if (f && tempFiles.size) {
+      try {
+        const files = await f.listDir('/');
+        for (const n of tempFiles) {
+          if (!files.some(file => file.name === n)) continue;
+          try { await f.deleteFile(n); }
+          catch (e) { cleanupErrors.push(`${n}: ${errText(e)}`); }
+        }
+      } catch (e) { cleanupErrors.push(errText(e)); }
+    }
+    if (cleanupErrors.length) {
+      const current = $('mergeMsg').textContent;
+      say('mergeMsg', `${current}${current ? '\n' : ''}Không xóa được file tạm FFmpeg: ${cleanupErrors.join('; ')}`, true);
+    }
+    bar('mergeBar', false); busy = false; refresh();
+  }
 };
 </script>
 </body>
