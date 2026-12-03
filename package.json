@@ -1,1 +1,10 @@
-{ "name": "bili-tiktok-merge", "private": true, "engines": { "node": "26.x" } }
+{
+  "name": "bili-tiktok-merge",
+  "private": true,
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "node server.js"
+  }
+}

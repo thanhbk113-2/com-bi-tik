@@ -14,6 +14,13 @@
 - FFmpeg WebAssembly và các API nguồn được tải từ dịch vụ bên ngoài; thay đổi phiên bản hoặc URL có thể ảnh hưởng khả năng tải/ghép media.
 - Cập nhật `README.md` khi thay đổi endpoint, cấu hình, cách chạy hoặc tính năng chính.
 
+## Luồng MP3 và tiến trình
+
+- MP3 TikTok được tải ở bước 2; nút Cắt/Hủy cắt nằm ngay trong phần này sau khi audio đã tải.
+- Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
+- Hủy cắt phải khôi phục Blob MP3 gốc, độ dài gốc và trạng thái preview.
+- Thanh tiến trình ghép và thanh tiến trình FFmpeg cắt MP3 phải tách biệt: không để tiến trình cắt làm thanh ghép hiển thị phần trăm sai.
+
 ## Kiểm tra
 
 - Chưa có script build, linter hoặc test được khai báo trong `package.json`.
