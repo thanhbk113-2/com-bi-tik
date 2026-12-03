@@ -20,6 +20,10 @@
 - Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
 - Hủy cắt phải khôi phục Blob MP3 gốc, độ dài gốc và trạng thái preview.
 - Thanh tiến trình ghép và thanh tiến trình FFmpeg cắt MP3 phải tách biệt: không để tiến trình cắt làm thanh ghép hiển thị phần trăm sai.
+- Khi tải hoặc cắt MP3, khóa ô link, nút thao tác và nút ghép để tránh xử lý trùng.
+- Hiển thị rõ trạng thái tải/cắt/thành công/lỗi bằng thông báo tiếng Việt.
+- Thời lượng MP3 phải nằm trong khoảng 1 giây đến độ dài MP3 gốc; hiển thị lỗi ngay dưới ô nhập.
+- Nhãn MP3 gốc/MP3 đã cắt phải luôn phản ánh bản đang được dùng cho ghép.
 
 ## Kiểm tra
 

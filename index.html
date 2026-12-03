@@ -23,6 +23,20 @@
   .err { color: #d33; }
   .bar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .9rem; }
   .bar progress { flex: 1; min-width: 0; height: 14px; }
+  .success { color: #16833a; }
+  .processing { color: #555; }
+  .input-error { border-color: #d33 !important; outline: 1px solid #d33; }
+  .audio-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .audio-status span { padding: 4px 8px; border: 1px solid #8886; border-radius: 999px; font-size: .85rem; }
+  .field-error { min-height: 1.2em; margin: 4px 0 6px; color: #d33; font-size: .85rem; }
+  @media (max-width: 560px) {
+    body { padding: 10px; }
+    section { padding: 12px; }
+    .row { align-items: stretch; }
+    .row button { min-height: 40px; }
+    button, a.btn { min-height: 40px; }
+    input[type=number] { width: 92px; min-height: 36px; box-sizing: border-box; }
+  }
 </style>
 </head>
 <body>
@@ -46,8 +60,13 @@
   <div class="bar" id="tkBar" hidden><progress max="100"></progress><span></span></div>
   <audio id="tkAudio" controls hidden></audio>
   <div id="tkLimitBox" hidden>
-    Giới hạn độ dài: <input id="tkLimit" type="number" min="1" step="1"> giây
-    <span id="tkDur"></span><br>
+    <div class="audio-status" id="tkStatus">
+      <span id="tkOriginalLabel">MP3 gốc</span>
+      <span id="tkCutLabel" hidden>MP3 đã cắt</span>
+    </div>
+    Thời lượng MP3 sau cắt: <input id="tkLimit" type="number" min="1" step="1" aria-describedby="tkLimitError"> giây
+    <span id="tkDur"></span>
+    <div id="tkLimitError" class="field-error"></div>
     <button id="cutMP3" type="button">Cắt</button>
     <button id="cancelCutMP3" type="button" disabled>Hủy cắt</button>
   </div>
@@ -67,7 +86,11 @@
 const $ = id => document.getElementById(id);
 const S = { video: null, vDur: 0, audio: null, aDur: 0 }; // video/audio là Blob đã tải về
 
-function say(id, text, err) { const e = $(id); e.textContent = text; e.className = 'msg' + (err ? ' err' : ''); }
+function say(id, text, state) {
+  const e = $(id);
+  e.textContent = text;
+  e.className = 'msg' + (state === true || state === 'error' ? ' err' : state === 'success' ? ' success' : state === 'processing' ? ' processing' : '');
+}
 async function api(name, url) {
   const r = await fetch(`/api/${name}?url=${encodeURIComponent(url)}`);
   const j = await r.json().catch(() => ({}));
@@ -141,9 +164,26 @@ $('biliGo').onclick = async () => {
 // --- 2. tiktok mp3
 let tkObj, tkOriginalBlob = null, tkCutObj = null, tkOriginalDur = 0;
 const limit = () => Math.min(Math.max(1, +$('tkLimit').value || S.aDur), S.aDur);
+function setTkBusy(busy) {
+  $('tkGo').disabled = busy;
+  $('tkUrl').disabled = busy;
+  document.querySelectorAll('[data-paste="tkUrl"], [data-clear="tkUrl"]').forEach(button => button.disabled = busy);
+}
+function validateTkLimit(showError = true) {
+  const input = $('tkLimit');
+  const seconds = Math.floor(+input.value);
+  const max = Math.floor(tkOriginalDur);
+  let message = '';
+  if (!Number.isFinite(seconds) || seconds < 1) message = 'Số giây phải lớn hơn hoặc bằng 1.';
+  else if (seconds > max) message = `Số giây không được vượt quá ${max}s.`;
+  input.classList.toggle('input-error', Boolean(message));
+  $('tkLimitError').textContent = showError ? message : '';
+  return !message;
+}
 $('tkGo').onclick = async () => {
   const btn = $('tkGo'); btn.disabled = true;
-  S.audio = null; refresh(); say('tkMsg', '');
+  setTkBusy(true);
+  S.audio = null; refresh(); say('tkMsg', 'Đang lấy thông tin và tải MP3...', 'processing');
   if (tkObj) URL.revokeObjectURL(tkObj);
   if (tkCutObj) URL.revokeObjectURL(tkCutObj);
   tkObj = null; tkCutObj = null; tkOriginalBlob = null; tkOriginalDur = 0;
@@ -153,7 +193,7 @@ $('tkGo').onclick = async () => {
     bar('tkBar', null, 'Lấy thông tin mp3');
     const j = await api('tiktok', $('tkUrl').value.trim());
     say('tkMsg', j.title || '');
-    const blob = new Blob([await download(j.audioUrl, (got, total) => bar('tkBar', pctOf(got, total), 'Tải mp3', got))], { type: 'audio/mpeg' });
+    const blob = new Blob([await download(j.audioUrl, (got, total) => bar('tkBar', pctOf(got, total), 'Đang tải MP3', got))], { type: 'audio/mpeg' });
     tkOriginalBlob = blob;
     tkObj = URL.createObjectURL(blob);
     const a = $('tkAudio');
@@ -165,15 +205,22 @@ $('tkGo').onclick = async () => {
         $('tkLimit').max = Math.floor(a.duration);
         $('tkLimit').value = Math.floor(a.duration);
         $('tkDur').textContent = `(tối đa ${Math.floor(a.duration)}s)`;
-        $('tkLimitBox').hidden = false; refresh();
+        $('tkOriginalLabel').hidden = false;
+        $('tkCutLabel').hidden = true;
+        $('cutMP3').textContent = 'Cắt';
+        $('tkLimitBox').hidden = false;
+        validateTkLimit(false);
+        say('tkMsg', 'Đã tải MP3 gốc. Nhập thời lượng rồi nhấn Cắt.', 'success');
+        refresh();
       }
     };
     // xem trước dừng đúng ở giây giới hạn
     a.ontimeupdate = () => { if (a.currentTime >= limit()) { a.pause(); a.currentTime = 0; } };
     a.src = tkObj; a.hidden = false;
-  } catch (e) { say('tkMsg', e.message, true); }
-  bar('tkBar', false); btn.disabled = false;
+  } catch (e) { say('tkMsg', e.message, 'error'); }
+  bar('tkBar', false); setTkBusy(false);
 };
+$('tkLimit').addEventListener('input', () => validateTkLimit(true));
 
 // --- 3. ghép
 // plan: số lần lặp video thêm để video >= độ dài mp3
@@ -236,7 +283,9 @@ $('merge').onclick = async () => {
   outObj = null;
   $('outVideo').removeAttribute('src'); $('outVideo').load();
   $('outDl').removeAttribute('href');
-  busy = true; $('merge').disabled = true; $('outVideo').hidden = true; $('outDl').hidden = true; say('mergeMsg', '');
+  $('merge').textContent = 'Đang ghép...';
+  busy = true; $('merge').disabled = true; $('outVideo').hidden = true; $('outDl').hidden = true;
+  say('mergeMsg', 'Đang chuẩn bị ghép MP3 vào video...', 'processing');
   let f;
   const tempFiles = new Set();
   try {
@@ -278,7 +327,8 @@ $('merge').onclick = async () => {
     outObj = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
     $('outVideo').src = outObj; $('outVideo').hidden = false;
     $('outDl').href = outObj; $('outDl').download = 'merged.mp4'; $('outDl').hidden = false;
-    say('mergeMsg', 'Xong.');
+    bar('mergeBar', 100, 'Đã ghép');
+    say('mergeMsg', 'Đã ghép xong, bạn có thể xem hoặc tải video.', 'success');
   } catch (e) { say('mergeMsg', `Lỗi ở bước "${step}": ${errText(e)}\n${logs.join('\n')}`, true); }
   finally {
     const cleanupErrors = [];
@@ -296,25 +346,28 @@ $('merge').onclick = async () => {
       const current = $('mergeMsg').textContent;
       say('mergeMsg', `${current}${current ? '\n' : ''}Không xóa được file tạm FFmpeg: ${cleanupErrors.join('; ')}`, true);
     }
-    bar('mergeBar', false); busy = false; refresh();
+    bar('mergeBar', false); busy = false; $('merge').textContent = 'Ghép'; refresh();
   }
 };
 
 $('cutMP3').onclick = async () => {
   if (!tkOriginalBlob) return;
-  const seconds = Math.floor(+$('tkLimit').value);
-  if (!Number.isFinite(seconds) || seconds < 1) {
-    say('tkMsg', 'Vui lòng nhập số giây hợp lệ.', true);
+  if (!validateTkLimit(true)) {
+    say('tkMsg', 'Chưa thể cắt: vui lòng sửa số giây.', 'error');
     return;
   }
+  const seconds = Math.floor(+$('tkLimit').value);
   const duration = Math.min(seconds, Math.floor(tkOriginalDur));
   const btn = $('cutMP3');
   btn.disabled = true;
   busy = true;
+  $('tkLimit').disabled = true;
+  $('cancelCutMP3').disabled = true;
   ffBarId = 'tkBar';
   ffLabel = 'Đang cắt mp3';
   refresh();
-  bar('tkBar', null, 'Chuẩn bị cắt mp3');
+  say('tkMsg', 'Đang cắt MP3...', 'processing');
+  bar('tkBar', null, 'Chuẩn bị cắt MP3');
   let f;
   const tempFiles = new Set(['tk-original.mp3', 'tk-cut.mp3']);
   try {
@@ -336,10 +389,14 @@ $('cutMP3').onclick = async () => {
     $('tkLimit').max = duration;
     $('tkLimit').value = duration;
     $('tkDur').textContent = `(đã cắt còn ${duration}s)`;
+    $('tkOriginalLabel').hidden = true;
+    $('tkCutLabel').hidden = false;
+    $('cutMP3').textContent = 'Cắt lại';
+    validateTkLimit(false);
     $('tkAudio').src = tkCutObj;
     $('tkAudio').currentTime = 0;
     $('cancelCutMP3').disabled = false;
-    say('tkMsg', `Đã cắt MP3 còn ${duration} giây.`);
+    say('tkMsg', `Đã cắt MP3 còn ${duration} giây. Bản hiện tại là MP3 đã cắt.`, 'success');
     refresh();
   } catch (e) {
     say('tkMsg', `Không cắt được MP3: ${errText(e)}${logs.join('\n') ? '\n' + logs.join('\n') : ''}`, true);
@@ -356,6 +413,7 @@ $('cutMP3').onclick = async () => {
     }
     bar('tkBar', false);
     btn.disabled = false;
+    $('tkLimit').disabled = false;
     busy = false;
     bar('mergeBar', false);
     refresh();
@@ -375,8 +433,12 @@ $('cancelCutMP3').onclick = () => {
   $('tkLimit').max = max;
   $('tkLimit').value = max;
   $('tkDur').textContent = `(tối đa ${max}s)`;
+  $('tkOriginalLabel').hidden = false;
+  $('tkCutLabel').hidden = true;
+  $('cutMP3').textContent = 'Cắt';
+  validateTkLimit(false);
   $('cancelCutMP3').disabled = true;
-  say('tkMsg', 'Đã hủy cắt MP3.');
+  say('tkMsg', 'Đã hủy cắt MP3. Đang dùng lại MP3 gốc.', 'success');
   refresh();
 };
 </script>
