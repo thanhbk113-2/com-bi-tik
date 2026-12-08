@@ -1124,16 +1124,19 @@
               new Uint8Array(await tkOriginalBlob.arrayBuffer()),
             );
             const code = await f.exec([
-              "-ss",
-              String(start),
               "-i",
               "tk-original.mp3",
+              "-ss",
+              String(start),
               "-t",
               String(duration),
-              "-c",
-              "copy",
               "-map",
-              "0",
+              "0:a:0",
+              "-vn",
+              "-c:a",
+              "libmp3lame",
+              "-b:a",
+              "192k",
               "tk-cut.mp3",
             ]);
             if (code !== 0) throw new Error("FFmpeg cắt mp3 lỗi, mã " + code);

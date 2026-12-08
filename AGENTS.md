@@ -20,6 +20,7 @@
 - Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
 - Phần cắt MP3 gồm ô nhập giây bắt đầu và ô nhập giây kết thúc; giây bắt đầu mặc định là `0`, có thể chỉnh trong khoảng hợp lệ.
 - Khi cắt phải giữ đúng khoảng từ giây bắt đầu đến giây kết thúc; độ dài bản cắt bằng giây kết thúc trừ giây bắt đầu.
+- Khi cắt, chỉ xử lý luồng audio và mã hóa lại thành MP3 để bảo đảm header/codec parameters hợp lệ; không stream-copy toàn bộ input.
 - Giây bắt đầu phải lớn hơn hoặc bằng `0`, giây kết thúc phải lớn hơn giây bắt đầu và không vượt quá độ dài MP3 gốc.
 - Xem trước MP3 gốc phải phát trong khoảng đã chọn và tự dừng tại giây kết thúc; sau khi cắt, xem trước MP3 đã cắt bắt đầu lại từ `0`.
 - Hủy cắt phải khôi phục Blob MP3 gốc, độ dài gốc và trạng thái preview.
