@@ -18,6 +18,10 @@
 
 - MP3 TikTok được tải ở bước 2; nút Cắt/Hủy cắt nằm ngay trong phần này sau khi audio đã tải.
 - Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
+- Phần cắt MP3 gồm ô nhập giây bắt đầu và ô nhập giây kết thúc; giây bắt đầu mặc định là `0`, có thể chỉnh trong khoảng hợp lệ.
+- Khi cắt phải giữ đúng khoảng từ giây bắt đầu đến giây kết thúc; độ dài bản cắt bằng giây kết thúc trừ giây bắt đầu.
+- Giây bắt đầu phải lớn hơn hoặc bằng `0`, giây kết thúc phải lớn hơn giây bắt đầu và không vượt quá độ dài MP3 gốc.
+- Xem trước MP3 gốc phải phát trong khoảng đã chọn và tự dừng tại giây kết thúc; sau khi cắt, xem trước MP3 đã cắt bắt đầu lại từ `0`.
 - Hủy cắt phải khôi phục Blob MP3 gốc, độ dài gốc và trạng thái preview.
 - Thanh tiến trình ghép và thanh tiến trình FFmpeg cắt MP3 phải tách biệt: không để tiến trình cắt làm thanh ghép hiển thị phần trăm sai.
 - Khi tải hoặc cắt MP3, khóa ô link, nút thao tác và nút ghép để tránh xử lý trùng.
@@ -33,3 +37,7 @@
 - Chưa có script build, linter hoặc test được khai báo trong `package.json`.
 - Khi sửa frontend, kiểm tra thủ công các luồng Bilibili, TikTok và ghép media trên môi trường Vercel tương thích.
 - Khi sửa API, xác minh đầu vào không hợp lệ trả lỗi phù hợp, phản hồi thành công giữ đúng cấu trúc và proxy vẫn từ chối host ngoài allowlist.
+
+## Bắt buộc
+
+- Sau mỗi thay đổi code trong dự án luôn phải cập nhật AGENTS.md lại theo nhưng gì đã thay đổi
