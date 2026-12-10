@@ -687,10 +687,9 @@
         tkCutObj = null,
         tkOriginalDur = 0;
       const limit = () =>
-        Math.min(
-          Math.max(1, +$("tkLimit").value || tkOriginalDur || S.aDur),
-          tkOriginalDur || S.aDur,
-        );
+        tkCutObj
+          ? Math.max(1, Math.floor(S.aDur))
+          : Math.max(1, Math.floor(tkOriginalDur || S.aDur || 1));
       const cutStart = () =>
         Math.max(0, Math.floor(+$("tkStart").value || 0));
       function syncTkRange() {

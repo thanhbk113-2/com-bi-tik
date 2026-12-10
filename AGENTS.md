@@ -32,6 +32,7 @@
 - Badge bước 1–3 phải chuyển thành ✓ sau khi bước tương ứng hoàn tất.
 - Khi chọn thời lượng bằng thanh trượt, hiển thị giá trị giây ngay bằng tooltip/nhãn động.
 - Nút Làm lại phải hỏi xác nhận nếu đang có dữ liệu hoặc kết quả đã xử lý.
+- Thời lượng ghép lấy độ dài thực của MP3 đang sử dụng: nếu đã cắt thì dùng độ dài bản cắt (`giây kết thúc - giây bắt đầu`), không dùng giây kết thúc làm độ dài ghép.
 
 ## Kiểm tra
 
