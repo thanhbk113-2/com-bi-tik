@@ -183,6 +183,23 @@
         align-items: center;
         margin-bottom: 8px;
       }
+      .source {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-bottom: 10px;
+      }
+      .source label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      input[type="file"] {
+        width: 100%;
+        margin-bottom: 10px;
+        font: inherit;
+      }
       :focus-visible {
         outline: 3px solid var(--accent);
         outline-offset: 2px;
@@ -352,26 +369,44 @@
     </section>
 
     <section>
-      <h2><span class="badge" id="b2">2</span> MP3 TikTok</h2>
-      <label class="sr" for="tkUrl">Link video TikTok</label>
-      <div class="row">
-        <input
-          id="tkUrl"
-          type="url"
-          data-enter="tkGo"
-          placeholder="https://www.tiktok.com/@user/video/..."
-          autocomplete="off"
-        /><button
-          type="button"
-          data-paste="tkUrl"
-          data-msg="tkMsg"
-          data-go="tkGo"
+      <h2><span class="badge" id="b2">2</span> MP3</h2>
+      <div class="source">
+        <label
+          ><input type="radio" name="tkSrc" id="tkSrcLink" value="link" checked />
+          Link TikTok</label
         >
-          Dán</button
-        ><button type="button" data-clear="tkUrl">Xóa</button>
+        <label
+          ><input type="radio" name="tkSrc" id="tkSrcFile" value="file" /> Tệp
+          MP3</label
+        >
+      </div>
+      <div id="tkLinkBox">
+        <label class="sr" for="tkUrl">Link video TikTok</label>
+        <div class="row">
+          <input
+            id="tkUrl"
+            type="url"
+            data-enter="tkGo"
+            placeholder="https://www.tiktok.com/@user/video/..."
+            autocomplete="off"
+          /><button
+            type="button"
+            data-paste="tkUrl"
+            data-msg="tkMsg"
+            data-go="tkGo"
+          >
+            Dán</button
+          ><button type="button" data-clear="tkUrl">Xóa</button>
+        </div>
+        <div class="actions">
+          <button id="tkGo" class="primary">Lấy mp3</button>
+        </div>
+      </div>
+      <div id="tkFileBox" hidden>
+        <label class="sr" for="tkFile">Chọn tệp MP3</label>
+        <input id="tkFile" type="file" accept=".mp3,audio/mpeg,audio/mp3" />
       </div>
       <div class="actions">
-        <button id="tkGo" class="primary">Lấy mp3</button>
         <a id="tkDl" class="btn" hidden>Tải MP3</a>
       </div>
       <div id="tkMsg" class="msg" role="status" aria-live="polite"></div>
@@ -407,6 +442,19 @@
             aria-describedby="tkLimitError"
           />
           <span id="tkDur" class="hint"></span>
+        </div>
+        <div class="cut">
+          <label for="tkSpeed">Tốc độ</label>
+          <input
+            id="tkSpeed"
+            type="number"
+            min="0.5"
+            max="2"
+            step="0.01"
+            value="1"
+            aria-describedby="tkLimitError"
+          />
+          <span class="hint">(0.5–2, 1 = bình thường)</span>
         </div>
         <label class="sr" for="tkRange">Kéo để chọn thời lượng</label>
         <div class="range-wrap">
@@ -506,7 +554,11 @@
           "tkUrl",
           "tkStart",
           "tkLimit",
+          "tkSpeed",
           "tkRange",
+          "tkSrcLink",
+          "tkSrcFile",
+          "tkFile",
           "resetAll",
         ].forEach((id) => ($(id).disabled = b));
         document
@@ -711,11 +763,22 @@
         r.setAttribute("aria-valuetext", label);
         $("tkRangeValue").textContent = label;
       }
+      function parseTkSpeed() {
+        return +$("tkSpeed").value;
+      }
+      function spedDur(cutSec, speed) {
+        return cutSec / speed;
+      }
+      console.assert(
+        spedDur(10, 2) === 5 && spedDur(9, 1.5) === 6 && spedDur(8, 1) === 8,
+      );
       function validateTkLimit(showError = true) {
         const input = $("tkLimit");
         const startInput = $("tkStart");
+        const speedInput = $("tkSpeed");
         const start = Math.floor(+startInput.value);
         const seconds = Math.floor(+input.value);
+        const speed = parseTkSpeed();
         const max = Math.floor(tkOriginalDur);
         let message = "";
         if (!Number.isFinite(start) || start < 0)
@@ -726,30 +789,98 @@
           message = "Giây bắt đầu phải nhỏ hơn giây kết thúc.";
         else if (seconds > max)
           message = `Giây kết thúc không được vượt quá ${max}s.`;
-        input.classList.toggle("input-error", Boolean(message));
-        startInput.classList.toggle("input-error", Boolean(message));
+        else if (!Number.isFinite(speed) || speed < 0.5 || speed > 2)
+          message = "Tốc độ phải từ 0.5 đến 2.";
+        const timeBad = Boolean(message) && message.indexOf("Tốc độ") !== 0;
+        const speedBad = Boolean(message) && message.indexOf("Tốc độ") === 0;
+        input.classList.toggle("input-error", timeBad);
+        startInput.classList.toggle("input-error", timeBad);
+        speedInput.classList.toggle("input-error", speedBad);
         $("tkLimitError").textContent = showError ? message : "";
         return !message;
       }
+      function syncTkSrc() {
+        const file = $("tkSrcFile").checked;
+        $("tkLinkBox").hidden = file;
+        $("tkFileBox").hidden = !file;
+      }
+      function isMp3File(file) {
+        const name = (file && file.name) || "";
+        const type = (file && file.type) || "";
+        return (
+          /\.mp3$/i.test(name) ||
+          type === "audio/mpeg" ||
+          type === "audio/mp3"
+        );
+      }
+      function applyTkBlob(blob, title, okMsg) {
+        tkTitle = title || "";
+        tkOriginalBlob = blob;
+        tkObj = URL.createObjectURL(blob);
+        const a = $("tkAudio");
+        S.aDur = 0;
+        a.onloadedmetadata = () => {
+          if (!tkCutObj) {
+            S.aDur = a.duration;
+            S.audio = blob;
+            tkOriginalDur = a.duration;
+            $("tkLimit").max = Math.floor(a.duration);
+            $("tkLimit").value = Math.floor(a.duration);
+            $("tkStart").max = Math.max(0, Math.floor(a.duration) - 1);
+            $("tkStart").value = 0;
+            syncTkRange();
+            $("tkDl").href = tkObj;
+            $("tkDl").download = fname(tkTitle, "audio", ".mp3");
+            $("tkDl").hidden = false;
+            $("tkDur").textContent = `(tối đa ${Math.floor(a.duration)}s)`;
+            $("tkOriginalLabel").hidden = false;
+            $("tkCutLabel").hidden = true;
+            $("cutMP3").textContent = "Cắt";
+            $("tkLimitBox").hidden = false;
+            validateTkLimit(false);
+            say("tkMsg", okMsg, "success");
+            refresh();
+          }
+        };
+        a.onplay = () => {
+          const start = tkCutObj ? 0 : cutStart();
+          const end = tkCutObj ? S.aDur : limit();
+          if (a.currentTime < start || a.currentTime >= end) {
+            a.currentTime = start;
+          }
+        };
+        a.ontimeupdate = () => {
+          const end = tkCutObj ? S.aDur : limit();
+          if (a.currentTime >= end) {
+            a.pause();
+            a.currentTime = tkCutObj ? 0 : cutStart();
+          }
+        };
+        a.src = tkObj;
+        a.hidden = false;
+      }
+      function resetTkAudioUi() {
+        S.audio = null;
+        showLog("tkLog", "");
+        $("tkDl").hidden = true;
+        $("tkAudio").hidden = true;
+        if (tkObj) URL.revokeObjectURL(tkObj);
+        if (tkCutObj) URL.revokeObjectURL(tkCutObj);
+        tkObj = null;
+        tkCutObj = null;
+        tkOriginalBlob = null;
+        tkOriginalDur = 0;
+        $("tkLimitBox").hidden = true;
+      }
+      $("tkSrcLink").onchange = syncTkSrc;
+      $("tkSrcFile").onchange = syncTkSrc;
       $("tkGo").onclick = () =>
         withWork(async () => {
-          S.audio = null;
+          resetTkAudioUi();
           say("tkMsg", "Đang lấy thông tin và tải MP3...", "processing");
-          showLog("tkLog", "");
-          $("tkDl").hidden = true;
-          $("tkAudio").hidden = true;
-          if (tkObj) URL.revokeObjectURL(tkObj);
-          if (tkCutObj) URL.revokeObjectURL(tkCutObj);
-          tkObj = null;
-          tkCutObj = null;
-          tkOriginalBlob = null;
-          tkOriginalDur = 0;
-          $("tkLimitBox").hidden = true;
           try {
             bar("tkBar", null, "Lấy thông tin mp3");
             const j = await api("tiktok", $("tkUrl").value.trim());
-            tkTitle = j.title || "";
-            say("tkMsg", tkTitle);
             const blob = new Blob(
               [
                 await download(j.audioUrl, (got, total) =>
@@ -758,58 +889,37 @@
               ],
               { type: "audio/mpeg" },
             );
-            tkOriginalBlob = blob;
-            tkObj = URL.createObjectURL(blob);
-            const a = $("tkAudio");
-            S.aDur = 0;
-            a.onloadedmetadata = () => {
-              if (!tkCutObj) {
-                S.aDur = a.duration;
-                S.audio = blob;
-                tkOriginalDur = a.duration;
-                $("tkLimit").max = Math.floor(a.duration);
-                $("tkLimit").value = Math.floor(a.duration);
-                $("tkStart").max = Math.max(0, Math.floor(a.duration) - 1);
-                $("tkStart").value = 0;
-                syncTkRange();
-                $("tkDl").href = tkObj;
-                $("tkDl").download = fname(tkTitle, "tiktok", ".mp3");
-                $("tkDl").hidden = false;
-                $("tkDur").textContent = `(tối đa ${Math.floor(a.duration)}s)`;
-                $("tkOriginalLabel").hidden = false;
-                $("tkCutLabel").hidden = true;
-                $("cutMP3").textContent = "Cắt";
-                $("tkLimitBox").hidden = false;
-                validateTkLimit(false);
-                say(
-                  "tkMsg",
-                  "Đã tải MP3 gốc. Nhập thời lượng rồi nhấn Cắt.",
-                  "success",
-                );
-                refresh();
-              }
-            };
-            // xem trước dừng đúng ở giây giới hạn
-            a.onplay = () => {
-              const start = tkCutObj ? 0 : cutStart();
-              const end = tkCutObj ? S.aDur : limit();
-              if (a.currentTime < start || a.currentTime >= end) {
-                a.currentTime = start;
-              }
-            };
-            a.ontimeupdate = () => {
-              const end = tkCutObj ? S.aDur : limit();
-              if (a.currentTime >= end) {
-                a.pause();
-                a.currentTime = tkCutObj ? 0 : cutStart();
-              }
-            };
-            a.src = tkObj;
-            a.hidden = false;
+            applyTkBlob(
+              blob,
+              j.title || "",
+              "Đã tải MP3 gốc. Nhập thời lượng rồi nhấn Cắt.",
+            );
           } catch (e) {
             say("tkMsg", e.message, "error");
           }
           bar("tkBar", false);
+        });
+      $("tkFile").onchange = () =>
+        withWork(async () => {
+          const file = $("tkFile").files[0];
+          if (!file) return;
+          if (!isMp3File(file)) {
+            say("tkMsg", "Chỉ nhận tệp MP3.", "error");
+            $("tkFile").value = "";
+            return;
+          }
+          resetTkAudioUi();
+          say("tkMsg", "Đang đọc tệp MP3...", "processing");
+          try {
+            const buf = await file.arrayBuffer();
+            applyTkBlob(
+              new Blob([buf], { type: "audio/mpeg" }),
+              file.name.replace(/\.mp3$/i, ""),
+              "Đã chọn tệp MP3. Nhập thời lượng rồi nhấn Cắt.",
+            );
+          } catch (e) {
+            say("tkMsg", e.message, "error");
+          }
         });
       $("tkLimit").addEventListener("input", () => {
         if (validateTkLimit(true)) {
@@ -818,6 +928,9 @@
         }
       });
       $("tkStart").addEventListener("input", () => {
+        validateTkLimit(true);
+      });
+      $("tkSpeed").addEventListener("input", () => {
         validateTkLimit(true);
       });
       $("tkRange").addEventListener("input", () => {
@@ -981,7 +1094,8 @@
             );
 
             const fill = $("fill").checked,
-              A = limit();
+              A =
+                Number.isFinite(S.aDur) && S.aDur > 0 ? S.aDur : limit();
             const { loops } = plan(A, S.vDur, fill);
             // -stream_loop lặp lại từ đầu video => đúng "cắt đoạn đầu nối vào"; -t cắt đúng độ dài mp3
             const venc = {
@@ -998,10 +1112,16 @@
               ], // chậm nhưng chắc
             };
             const mk = (v) => [
+              "-fflags",
+              "+genpts",
               "-stream_loop",
               String(loops),
               "-i",
               "v.mp4",
+              "-analyzeduration",
+              "20000000",
+              "-probesize",
+              "20000000",
               "-i",
               "a.mp3",
               "-map",
@@ -1013,6 +1133,14 @@
               ...venc[v],
               "-c:a",
               "aac",
+              "-b:a",
+              "192k",
+              "-ar",
+              "44100",
+              "-ac",
+              "2",
+              "-avoid_negative_ts",
+              "make_zero",
               ...(fill ? [] : ["-shortest"]),
               "-movflags",
               "+faststart",
@@ -1025,8 +1153,11 @@
             bar("mergeBar", 0, label);
             let data;
             try {
-              if ((await f.exec(mk("copy"))) === 0)
-                data = await f.readFile("out.mp4");
+              logs = [];
+              if ((await f.exec(mk("copy"))) === 0) {
+                const muxed = logs.some((m) => /Audio: aac/i.test(m));
+                if (muxed) data = await f.readFile("out.mp4");
+              }
             } catch {}
             if (!data || data.length < 1000) {
               say(
@@ -1050,6 +1181,8 @@
             outObj = URL.createObjectURL(
               new Blob([data], { type: "video/mp4" }),
             );
+            $("outVideo").muted = false;
+            $("outVideo").volume = 1;
             $("outVideo").src = outObj;
             $("outVideo").hidden = false;
             $("outDl").href = outObj;
@@ -1108,6 +1241,8 @@
           const end = Math.floor(+$("tkLimit").value);
           const start = Math.max(0, Math.floor(+$("tkStart").value));
           const duration = Math.min(end - start, Math.floor(tkOriginalDur) - start);
+          const speed = parseTkSpeed();
+          const outDur = spedDur(duration, speed);
           ffBarId = "tkBar";
           ffLabel = "Đang cắt mp3";
           showLog("tkLog", "");
@@ -1132,6 +1267,8 @@
               "-map",
               "0:a:0",
               "-vn",
+              "-filter:a",
+              `atempo=${speed}`,
               "-c:a",
               "libmp3lame",
               "-b:a",
@@ -1145,7 +1282,7 @@
               new Blob([data], { type: "audio/mpeg" }),
             );
             S.audio = new Blob([data], { type: "audio/mpeg" });
-            S.aDur = duration;
+            S.aDur = outDur;
             $("tkLimit").max = Math.floor(tkOriginalDur);
             $("tkLimit").value = end;
             $("tkStart").max = Math.max(0, Math.floor(tkOriginalDur) - 1);
@@ -1153,7 +1290,10 @@
             syncTkRange();
             $("tkDl").href = tkCutObj;
             $("tkDl").download = fname(tkTitle, "tiktok", " - cut.mp3");
-            $("tkDur").textContent = `(đã cắt còn ${duration}s)`;
+            $("tkDur").textContent =
+              speed === 1
+                ? `(đã cắt còn ${duration}s)`
+                : `(đã cắt còn ${duration}s, tốc độ ${speed}x → ${outDur}s)`;
             $("tkOriginalLabel").hidden = true;
             $("tkCutLabel").hidden = false;
             $("cutMP3").textContent = "Cắt lại";
@@ -1162,7 +1302,9 @@
             $("tkAudio").currentTime = 0;
             say(
               "tkMsg",
-              `Đã cắt MP3 còn ${duration} giây. Bản hiện tại là MP3 đã cắt.`,
+              speed === 1
+                ? `Đã cắt MP3 còn ${duration} giây. Bản hiện tại là MP3 đã cắt.`
+                : `Đã cắt MP3 còn ${duration} giây, tốc độ ${speed}x (phát ${outDur}s). Bản hiện tại dùng để ghép.`,
               "success",
             );
           } catch (e) {
@@ -1248,12 +1390,17 @@
           (id) => ($(id).hidden = true),
         );
         ["biliUrl", "tkUrl"].forEach((id) => ($(id).value = ""));
+        $("tkFile").value = "";
+        $("tkSrcLink").checked = true;
+        syncTkSrc();
         ["biliMsg", "tkMsg", "mergeMsg"].forEach((id) => say(id, ""));
         ["tkLog", "mergeLog"].forEach((id) => showLog(id, ""));
         $("tkLimitError").textContent = "";
         $("tkLimit").classList.remove("input-error");
         $("tkStart").classList.remove("input-error");
         $("tkStart").value = 0;
+        $("tkSpeed").value = 1;
+        $("tkSpeed").classList.remove("input-error");
         ["biliBar", "tkBar", "mergeBar"].forEach((id) => bar(id, false));
         refresh();
         $("biliUrl").focus();

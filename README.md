@@ -5,8 +5,8 @@
 ## Tính năng
 
 - Nhận diện link video Bilibili (kể cả link rút gọn `b23.tv`) và tải video MP4.
-- Lấy âm thanh từ link TikTok và tải MP3 gốc.
-- Xem trước video và âm thanh, giới hạn thời lượng âm thanh khi ghép.
+- Lấy âm thanh từ link TikTok hoặc chọn tệp MP3 trên máy.
+- Xem trước video và âm thanh, cắt khoảng thời gian MP3 và nhập tốc độ phát (0.5–2) trước khi ghép.
 - Ghép MP3 vào video bằng FFmpeg WebAssembly chạy trong trình duyệt; có tùy chọn lặp phần đầu video nếu video ngắn hơn âm thanh.
 - Hiển thị tiến trình tải và ghép.
 

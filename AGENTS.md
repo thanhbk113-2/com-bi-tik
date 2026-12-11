@@ -16,7 +16,8 @@
 
 ## Luồng MP3 và tiến trình
 
-- MP3 TikTok được tải ở bước 2; nút Cắt/Hủy cắt nằm ngay trong phần này sau khi audio đã tải.
+- Bước 2 chọn nguồn MP3: link TikTok (API `/api/tiktok` + `/api/proxy`) hoặc tệp MP3 local (`accept` `.mp3`/`audio/mpeg`). Tệp không phải MP3 bị từ chối. Cắt/tốc độ/ghép dùng chung Blob sau khi đã có audio.
+- MP3 được tải hoặc chọn ở bước 2; nút Cắt/Hủy cắt nằm ngay trong phần này sau khi audio đã tải.
 - Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
 - Phần cắt MP3 gồm ô nhập giây bắt đầu và ô nhập giây kết thúc; giây bắt đầu mặc định là `0`, có thể chỉnh trong khoảng hợp lệ.
 - Khi cắt phải giữ đúng khoảng từ giây bắt đầu đến giây kết thúc; độ dài bản cắt bằng giây kết thúc trừ giây bắt đầu.
@@ -32,7 +33,8 @@
 - Badge bước 1–3 phải chuyển thành ✓ sau khi bước tương ứng hoàn tất.
 - Khi chọn thời lượng bằng thanh trượt, hiển thị giá trị giây ngay bằng tooltip/nhãn động.
 - Nút Làm lại phải hỏi xác nhận nếu đang có dữ liệu hoặc kết quả đã xử lý.
-- Thời lượng ghép lấy độ dài thực của MP3 đang sử dụng: nếu đã cắt thì dùng độ dài bản cắt (`giây kết thúc - giây bắt đầu`), không dùng giây kết thúc làm độ dài ghép.
+- Thời lượng ghép lấy `S.aDur` (độ dài MP3 đang dùng, gồm bản cắt và sau tăng tốc). Lệnh ghép map `0:v:0` + `1:a:0`, encode AAC 44.1 kHz stereo 192k, `genpts`/`avoid_negative_ts`; probe audio 20MB vì MP3 local thường có ảnh bìa. Bản copy video chỉ giữ nếu log FFmpeg có `Audio: aac`; không thì mã hóa lại. Tệp local copy ra Blob `audio/mpeg` trước khi nạp, không giữ File từ `<input>`.
+- Tăng tốc MP3 nhập tay (0.5–2, mặc định 1) trong phần cắt; FFmpeg `atempo` cùng lệnh cắt, encode lại MP3. Ngoài 0.5–2 báo lỗi dưới ô nhập. Hủy cắt khôi phục MP3 gốc 1x; ô tốc độ giữ giá trị đã nhập.
 
 ## Kiểm tra
 
