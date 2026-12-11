@@ -33,7 +33,7 @@
 - Badge bước 1–3 phải chuyển thành ✓ sau khi bước tương ứng hoàn tất.
 - Khi chọn thời lượng bằng thanh trượt, hiển thị giá trị giây ngay bằng tooltip/nhãn động.
 - Nút Làm lại phải hỏi xác nhận nếu đang có dữ liệu hoặc kết quả đã xử lý.
-- Thời lượng ghép lấy `S.aDur` (độ dài MP3 đang dùng, gồm bản cắt và sau tăng tốc). Lệnh ghép map `0:v:0` + `1:a:0`, encode AAC 44.1 kHz stereo 192k, `genpts`/`avoid_negative_ts`; probe audio 20MB vì MP3 local thường có ảnh bìa. Bản copy video chỉ giữ nếu log FFmpeg có `Audio: aac`; không thì mã hóa lại. Tệp local copy ra Blob `audio/mpeg` trước khi nạp, không giữ File từ `<input>`.
+- Thời lượng ghép lấy `S.aDur`. Ghép chỉ `-c:v copy` + AAC 44.1 kHz stereo 192k; không fallback libx264. `genpts`/`avoid_negative_ts`, probe audio 20MB. Tệp local copy ra Blob `audio/mpeg` trước khi nạp.
 - Tăng tốc MP3 nhập tay (0.5–2, mặc định 1) trong phần cắt; FFmpeg `atempo` cùng lệnh cắt, encode lại MP3. Ngoài 0.5–2 báo lỗi dưới ô nhập. Hủy cắt khôi phục MP3 gốc 1x; ô tốc độ giữ giá trị đã nhập.
 
 ## Kiểm tra

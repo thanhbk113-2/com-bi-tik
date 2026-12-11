@@ -1098,20 +1098,7 @@
                 Number.isFinite(S.aDur) && S.aDur > 0 ? S.aDur : limit();
             const { loops } = plan(A, S.vDur, fill);
             // -stream_loop lặp lại từ đầu video => đúng "cắt đoạn đầu nối vào"; -t cắt đúng độ dài mp3
-            const venc = {
-              copy: ["-c:v", "copy"], // nhanh: không dịch lại hình
-              enc: [
-                "-c:v",
-                "libx264",
-                "-preset",
-                "ultrafast",
-                "-crf",
-                "28",
-                "-pix_fmt",
-                "yuv420p",
-              ], // chậm nhưng chắc
-            };
-            const mk = (v) => [
+            const args = [
               "-fflags",
               "+genpts",
               "-stream_loop",
@@ -1130,7 +1117,8 @@
               "1:a:0",
               "-t",
               String(A),
-              ...venc[v],
+              "-c:v",
+              "copy",
               "-c:a",
               "aac",
               "-b:a",
@@ -1151,32 +1139,13 @@
             label = "Đang ghép nhanh";
             ffLabel = label;
             bar("mergeBar", 0, label);
-            let data;
-            try {
-              logs = [];
-              if ((await f.exec(mk("copy"))) === 0) {
-                const muxed = logs.some((m) => /Audio: aac/i.test(m));
-                if (muxed) data = await f.readFile("out.mp4");
-              }
-            } catch {}
-            if (!data || data.length < 1000) {
-              say(
-                "mergeMsg",
-                "Ghép nhanh không được, chuyển sang mã hóa lại (chậm hơn)...",
-              );
-              step = "ghép (mã hóa lại)";
-              label = "Mã hóa lại";
-              ffLabel = label;
-              bar("mergeBar", 0, label);
-              if (
-                (await f.listDir("/")).some((file) => file.name === "out.mp4")
-              )
-                await f.deleteFile("out.mp4");
-              const code = await f.exec(mk("enc"));
-              if (code !== 0) throw new Error("ffmpeg lỗi, mã " + code);
-              step = "đọc kết quả";
-              data = await f.readFile("out.mp4");
-            }
+            logs = [];
+            const code = await f.exec(args);
+            if (code !== 0) throw new Error("ffmpeg lỗi, mã " + code);
+            step = "đọc kết quả";
+            const data = await f.readFile("out.mp4");
+            if (!data || data.length < 1000)
+              throw new Error("Ghép nhanh không ra file hợp lệ.");
 
             outObj = URL.createObjectURL(
               new Blob([data], { type: "video/mp4" }),
