@@ -6,9 +6,12 @@
 
 - Nhận diện link video Bilibili (kể cả link rút gọn `b23.tv`) và tải video MP4.
 - Lấy âm thanh từ link TikTok hoặc chọn tệp MP3 trên máy.
-- Xem trước video và âm thanh, cắt khoảng thời gian MP3 và nhập tốc độ phát (0.5–2) trước khi ghép.
+- Xem trước video và âm thanh, cắt khoảng thời gian MP3 (nhập giây hoặc định dạng `mm:ss` như `1:30`) và nhập tốc độ phát (0.5–2) trước khi ghép.
 - Ghép MP3 vào video bằng FFmpeg WebAssembly chạy trong trình duyệt; có tùy chọn lặp phần đầu video nếu video ngắn hơn âm thanh.
-- Hiển thị tiến trình tải và ghép.
+- Trước khi ghép hiển thị tóm tắt video/MP3 đang dùng và cảnh báo nếu MP3 dài hơn video mà bỏ tùy chọn lấp đầy.
+- Hiển thị tiến trình tải và ghép; khi đang xử lý, nút thao tác hiện nhãn "Đang..." kèm vòng xoay, có cảnh báo trước khi rời trang và tự cuộn tới video kết quả khi ghép xong.
+- Cảnh báo khi video quá lớn (>500 MB) có thể hết bộ nhớ của trình duyệt; hiển thị tên MP3, tóm tắt trước khi ghép và kích thước/thời lượng của video đã ghép.
+- Chọn tệp MP3 bằng khung kéo thả, hiện kích thước/thời lượng của video và MP3 đã tải, nút tải kết quả nổi bật kèm nút Thử lại khi tải hoặc ghép lỗi.
 
 ## Cấu trúc dự án
 
