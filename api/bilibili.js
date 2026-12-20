@@ -22,13 +22,21 @@ async function getJson(url) {
   try { return JSON.parse(t); } catch { throw new Error(`bilibili trả HTTP ${r.status}, không phải JSON (nghi chặn IP): ${t.slice(0, 80)}`); }
 }
 
+const cleanBiliUrl = (s) => {
+  const t = String(s || '').trim();
+  const m = t.match(/https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)(?:\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]*)?/i);
+  if (m) return m[0].replace(/[.,;:!?]+$/, '');
+  const m2 = t.match(/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/i);
+  return m2 ? 'https://' + m2[0].replace(/[.,;:!?]+$/, '') : t;
+};
 const parseBvid = s => (String(s).match(/BV[0-9A-Za-z]{10}/) || [])[0];
 console.assert(parseBvid('https://www.bilibili.com/video/BV1xx411c7mD?p=1') === 'BV1xx411c7mD');
+console.assert(cleanBiliUrl('【修仙时遇到心魔了怎么办？-bilibili】 https://b23.tv/JMbsHBr') === 'https://b23.tv/JMbsHBr');
 
 module.exports = async (req, res) => {
   try {
-    let link = String(req.query.url || '');
-    if (/b23\.tv/.test(link)) link = (await fetch(link, { headers: H, redirect: 'follow' })).url; // link rút gọn
+    let link = cleanBiliUrl(req.query.url);
+    if (/b23\.tv/i.test(link)) link = (await fetch(link, { headers: H, redirect: 'follow' })).url; // link rút gọn
     const bvid = parseBvid(link);
     if (!bvid) return res.status(400).json({ error: 'Link bilibili sai (cần BV...)' });
 

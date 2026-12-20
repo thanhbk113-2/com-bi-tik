@@ -877,13 +877,32 @@
         return new Blob(parts, { type: r.headers.get("content-type") || "" });
       }
 
+      // --- lọc link bilibili từ văn bản chia sẻ (vd: 【tiêu đề】 https://b23.tv/...)
+      const cleanBiliUrl = (s) => {
+        const t = String(s || "").trim();
+        const m = t.match(
+          /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)(?:\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]*)?/i,
+        );
+        if (m) return m[0].replace(/[.,;:!?]+$/, "");
+        const m2 = t.match(
+          /(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/i,
+        );
+        return m2 ? "https://" + m2[0].replace(/[.,;:!?]+$/, "") : t;
+      };
+      console.assert(
+        cleanBiliUrl("【修仙时遇到心魔了怎么办？-bilibili】 https://b23.tv/JMbsHBr") ===
+          "https://b23.tv/JMbsHBr" &&
+          cleanBiliUrl("【标题】b23.tv/JMbsHBr 打开") === "https://b23.tv/JMbsHBr",
+      );
+
       // --- nút Dán / Xóa cho ô link
       document.querySelectorAll("[data-paste]").forEach(
         (b) =>
           (b.onclick = async () => {
             const i = $(b.dataset.paste);
             try {
-              i.value = (await navigator.clipboard.readText()).trim();
+              const raw = (await navigator.clipboard.readText()).trim();
+              i.value = b.dataset.paste === "biliUrl" ? cleanBiliUrl(raw) : raw;
               i.focus();
               if (b.dataset.go && /^https?:\/\//i.test(i.value))
                 $(b.dataset.go).click(); // dán xong tự lấy
@@ -917,6 +936,21 @@
 
       // --- 1. bilibili
       let biliObj;
+      $("biliUrl").addEventListener("paste", (e) => {
+        const raw = e.clipboardData && e.clipboardData.getData("text");
+        if (!raw) return;
+        const cleaned = cleanBiliUrl(raw);
+        if (cleaned !== raw.trim()) {
+          e.preventDefault();
+          $("biliUrl").value = cleaned;
+        }
+      });
+      $("biliUrl").addEventListener("input", () => {
+        const v = $("biliUrl").value;
+        if (!/https?:\/\//i.test(v)) return;
+        const cleaned = cleanBiliUrl(v);
+        if (cleaned !== v.trim()) $("biliUrl").value = cleaned;
+      });
       $("biliGo").onclick = () =>
         withWork(async () => {
           S.video = null;
@@ -926,8 +960,10 @@
           $("biliInfo").hidden = true;
           $("biliRetry").hidden = true;
           try {
+            const url = cleanBiliUrl($("biliUrl").value);
+            $("biliUrl").value = url;
             bar("biliBar", null, "Lấy thông tin video");
-            const j = await api("bilibili", $("biliUrl").value.trim());
+            const j = await api("bilibili", url);
             biliTitle = j.title || "";
             say("biliMsg", biliTitle);
             const blob = new Blob(

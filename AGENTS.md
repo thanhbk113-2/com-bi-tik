@@ -57,6 +57,7 @@
 - Nút "Thử lại" `biliRetry`/`tkRetry` tương tự cho bước 1–2: hiện dưới `biliMsg`/`tkMsg` khi tải video/MP3 qua link lỗi, bấm lại `biliGo`/`tkGo`; ẩn khi bắt đầu tải, khi thành công và khi Làm lại (tệp MP3 local không có retry).
 - Empty-state bước 1–2: `biliHint` ("Dán link video Bilibili...") và `tkHint` ("Dán link TikTok hoặc chọn tệp MP3...") hiện khi bước chưa có dữ liệu, ẩn khi đã tải hoặc đang bận; bật/tắt trong `refresh()`.
 - Preview media có `aria-label`: "Xem trước video Bilibili", "Nghe trước MP3", "Xem trước video đã ghép".
+- Nhập/dán link Bilibili (`#biliUrl`, nút Dán `data-paste="biliUrl"`, `biliGo`, và `api/bilibili.js`) tự lọc lấy URL `bilibili.com`/`b23.tv` từ văn bản chia sẻ (vd `【...】 https://b23.tv/...`) qua `cleanBiliUrl` rồi tải tự động khi bấm Dán.
 
 ## Kiểm tra
 
