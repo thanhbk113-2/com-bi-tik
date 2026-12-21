@@ -10,7 +10,11 @@ module.exports = async (req, res) => {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
       body: new URLSearchParams({ url, hd: '0' }),
     });
-    const j = await r.json();
+    const t = await r.text();
+    let j;
+    try { j = JSON.parse(t); } catch {
+      return res.status(502).json({ error: `tikwm trả HTTP ${r.status}, không phải JSON${t ? ': ' + t.slice(0, 80) : ' (body rỗng)'}` });
+    }
     if (j.code !== 0) return res.status(502).json({ error: 'tikwm: ' + (j.msg || 'lỗi') });
     const d = j.data, m = d.music_info || {};
     let music = d.music || m.play;

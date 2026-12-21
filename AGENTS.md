@@ -16,7 +16,8 @@
 
 ## Luồng MP3 và tiến trình
 
-- Bước 2 chọn nguồn MP3: link TikTok (API `/api/tiktok` + `/api/proxy`) hoặc tệp MP3 local (`accept` `.mp3`/`audio/mpeg`). Tệp không phải MP3 bị từ chối. Cắt/tốc độ/ghép dùng chung Blob sau khi đã có audio.
+- Bước 2 chọn nguồn MP3: link TikTok (API `/api/tiktok` + fallback gọi thẳng `https://www.tikwm.com/api/` từ trình duyệt khi server lỗi không phải 400, rồi tải qua `/api/proxy`) hoặc tệp MP3 local (`accept` `.mp3`/`audio/mpeg`). Tệp không phải MP3 bị từ chối. Cắt/tốc độ/ghép dùng chung Blob sau khi đã có audio.
+- `api/tiktok.js` đọc `r.text()` rồi `JSON.parse` để trả lỗi `502` rõ HTTP status/body rỗng thay vì `Unexpected end of JSON input`.
 - MP3 được tải hoặc chọn ở bước 2; nút Cắt/Hủy cắt nằm ngay trong phần này sau khi audio đã tải.
 - Cắt MP3 chỉ tạo bản MP3 giới hạn độ dài dùng cho ghép, không thay endpoint TikTok hay file tải gốc.
 - Phần cắt MP3 gồm ô nhập giây bắt đầu và ô nhập giây kết thúc (chấp nhận số giây hoặc `mm:ss`); giây bắt đầu mặc định là `0`, có thể chỉnh trong khoảng hợp lệ.
