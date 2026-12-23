@@ -237,31 +237,33 @@
       const $ = (id) => document.getElementById(id);
       const DELAY_MS = 1500;
 
-      // lọc link bilibili từ văn bản chia sẻ (giống index.html / api/bilibili.js)
-      const cleanBiliUrl = (s) => {
-        const t = String(s || "").trim();
-        const m = t.match(
-          /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)(?:\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]*)?/i,
-        );
-        if (m) return m[0].replace(/[.,;:!?]+$/, "");
-        const m2 = t.match(
-          /(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/i,
-        );
-        return m2 ? "https://" + m2[0].replace(/[.,;:!?]+$/, "") : t;
-      };
+      // lọc mọi link bilibili từ văn bản chia sẻ (kể cả dán nhiều link cùng 1 dòng)
+      const BILI_RE =
+        /(?:https?:\/\/)?(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/gi;
+      const extractBiliUrls = (s) =>
+        String(s || "")
+          .split(/(?=https?:\/\/)/i)
+          .flatMap((p) => p.match(BILI_RE) || [])
+          .map((u) => {
+            const clean = u.replace(/[.,;:!?]+$/, "");
+            return /^https?:\/\//i.test(clean) ? clean : "https://" + clean;
+          });
       const parseLinks = (raw) => {
         const seen = new Set();
         const out = [];
         let dup = 0;
         for (const line of String(raw || "").split(/\r?\n/)) {
-          const url = cleanBiliUrl(line);
-          if (!url) continue;
-          if (seen.has(url)) {
-            dup++;
-            continue;
+          const t = line.trim();
+          if (!t) continue;
+          const found = extractBiliUrls(t);
+          for (const url of found.length ? found : [t]) {
+            if (seen.has(url)) {
+              dup++;
+              continue;
+            }
+            seen.add(url);
+            out.push(url);
           }
-          seen.add(url);
-          out.push(url);
         }
         return { urls: out, dup };
       };
@@ -273,9 +275,14 @@
           .slice(0, 80) || fb) + ".mp4";
 
       console.assert(
-        parseLinks("【a】 https://b23.tv/X\n\nb23.tv/X\nhttps://b23.tv/Y").urls
-          .length === 2 &&
+        parseLinks(
+          "【a】 https://b23.tv/X https://b23.tv/Y\n\nb23.tv/X\nhttps://b23.tv/Z",
+        ).urls.length === 3 &&
           parseLinks("【a】 https://b23.tv/X\nb23.tv/X").dup === 1 &&
+          extractBiliUrls("https://b23.tv/Ahttps://b23.tv/B").join(",") ===
+            "https://b23.tv/A,https://b23.tv/B" &&
+          extractBiliUrls("https://b23.tv/A b23.tv/B").join(",") ===
+            "https://b23.tv/A,https://b23.tv/B" &&
           fname("a/b:c", "fb") === "a b c.mp4",
       );
 
@@ -418,6 +425,35 @@
         updateSummary(dup);
         if (stopFlag) $("summary").textContent += " • Đã dừng";
       }
+
+      $("links").addEventListener("paste", (e) => {
+        const raw = e.clipboardData && e.clipboardData.getData("text");
+        if (!raw) return;
+        const extracted = extractBiliUrls(raw);
+        if (!extracted.length) return;
+        const el = $("links");
+        const start = el.selectionStart,
+          end = el.selectionEnd;
+        const before = el.value.slice(0, start),
+          after = el.value.slice(end);
+        const needPreNl = before.length > 0 && !/\n$/.test(before);
+        const needPostNl = after.length > 0 && !/^\n/.test(after);
+        if (
+          extracted.length === 1 &&
+          raw.trim() === extracted[0] &&
+          !needPreNl &&
+          !needPostNl
+        )
+          return;
+        e.preventDefault();
+        const next =
+          (needPreNl ? "\n" : "") +
+          extracted.join("\n") +
+          (needPostNl ? "\n" : "");
+        el.value = before + next + after;
+        const pos = start + next.length;
+        el.setSelectionRange(pos, pos);
+      });
 
       $("start").onclick = () => {
         const { urls, dup } = parseLinks($("links").value);
