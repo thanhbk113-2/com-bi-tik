@@ -4,7 +4,7 @@
 
 ## Tính năng
 
-- Nhận diện link video Bilibili (kể cả link rút gọn `b23.tv`) và tải video MP4.
+- Nhận diện link video Bilibili (kể cả link rút gọn `b23.tv`) và tải video MP4; trang riêng `/batch.html` hỗ trợ dán và tải tuần tự nhiều link Bilibili.
 - Lấy âm thanh từ link TikTok hoặc chọn tệp MP3 trên máy.
 - Xem trước video và âm thanh, cắt khoảng thời gian MP3 (nhập giây hoặc định dạng `mm:ss` như `1:30`) và nhập tốc độ phát (0.5–2) trước khi ghép.
 - Ghép MP3 vào video bằng FFmpeg WebAssembly chạy trong trình duyệt; có tùy chọn lặp phần đầu video nếu video ngắn hơn âm thanh.
@@ -21,6 +21,7 @@
 │   ├── bilibili.js   # Lấy thông tin và URL video từ Bilibili
 │   ├── proxy.js      # Proxy/stream media từ các CDN được cho phép
 │   └── tiktok.js     # Lấy thông tin và URL âm thanh qua TikWM
+├── batch.html        # Trang riêng tải tuần tự nhiều video Bilibili
 ├── index.html        # Giao diện, logic frontend và FFmpeg WebAssembly
 ├── package.json      # Metadata dự án và yêu cầu Node.js
 └── vercel.json       # Cấu hình khu vực và thời gian chạy function

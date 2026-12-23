@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Tải tuần tự nhiều video Bilibili từ danh sách link (hỗ trợ b23.tv và đoạn chia sẻ)."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%E2%99%AB%3C/text%3E%3C/svg%3E"
+    />
+    <title>Tải nhiều video Bilibili</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --card: #fff;
+        --fg: #1b1f24;
+        --muted: #5d6673;
+        --line: #d5d9e0;
+        --accent: #2563eb;
+        --accent-fg: #fff;
+        --ok: #16833a;
+        --err: #c62828;
+        --soft: #eef0f4;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14171c;
+          --card: #1d2128;
+          --fg: #e8eaee;
+          --muted: #9aa4b2;
+          --line: #343b46;
+          --accent: #5b8cff;
+          --accent-fg: #0b1220;
+          --ok: #4cc27a;
+          --err: #ff7b72;
+          --soft: #272d36;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+        background: var(--bg);
+        color: var(--fg);
+        line-height: 1.45;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 150px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        color: var(--fg);
+        font: inherit;
+        resize: vertical;
+        margin-bottom: 10px;
+      }
+      button,
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--soft);
+        color: var(--fg);
+        font: inherit;
+        font-size: 0.95rem;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover:not(:disabled),
+      a.btn:hover {
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+      button.ghost {
+        background: transparent;
+      }
+      button:disabled,
+      textarea:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+      .list {
+        list-style: none;
+        padding: 0;
+        margin: 12px 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+      }
+      .item-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .item-title {
+        font-size: 0.94rem;
+        word-break: break-word;
+      }
+      .item-status {
+        font-size: 0.84rem;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .item-status.ok {
+        color: var(--ok);
+      }
+      .item-status.err {
+        color: var(--err);
+      }
+      @media (max-width: 520px) {
+        .item {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Tải nhiều video Bilibili</h1>
+      <a href="/" class="btn">← Ghép MP3</a>
+    </header>
+
+    <section>
+      <label for="links">Danh sách link Bilibili (mỗi dòng 1 link)</label>
+      <textarea
+        id="links"
+        placeholder="https://b23.tv/JMbsHBr&#10;【Tiêu đề】 https://b23.tv/...&#10;https://www.bilibili.com/video/BV..."
+        spellcheck="false"
+      ></textarea>
+      <div class="actions">
+        <button id="start" type="button" class="primary">Tải tất cả</button>
+        <button id="retryFailed" type="button" hidden>Thử lại mục lỗi</button>
+        <button id="stop" type="button" hidden>Dừng</button>
+        <button id="clear" type="button" class="ghost">Xóa</button>
+      </div>
+      <div class="hint">
+        Tự lọc link từ văn bản chia sẻ và bỏ dòng trùng. Tải tuần tự cách nhau
+        1.5s để hạn chế Bilibili trả 412; không giữ file trong RAM. Nếu trình
+        duyệt hỏi quyền tải nhiều tệp, chọn Cho phép hoặc bấm <b>Tải lại</b>
+        từng dòng.
+      </div>
+      <div
+        id="summary"
+        class="hint"
+        style="margin-top: 8px; font-weight: 600"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const DELAY_MS = 1500;
+
+      // lọc link bilibili từ văn bản chia sẻ (giống index.html / api/bilibili.js)
+      const cleanBiliUrl = (s) => {
+        const t = String(s || "").trim();
+        const m = t.match(
+          /https?:\/\/(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)(?:\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]*)?/i,
+        );
+        if (m) return m[0].replace(/[.,;:!?]+$/, "");
+        const m2 = t.match(
+          /(?:[\w-]+\.)*(?:bilibili\.com|b23\.tv)\/[A-Za-z0-9\-._~:/?#@!$&'*+,;=%]+/i,
+        );
+        return m2 ? "https://" + m2[0].replace(/[.,;:!?]+$/, "") : t;
+      };
+      const parseLinks = (raw) => {
+        const seen = new Set();
+        const out = [];
+        let dup = 0;
+        for (const line of String(raw || "").split(/\r?\n/)) {
+          const url = cleanBiliUrl(line);
+          if (!url) continue;
+          if (seen.has(url)) {
+            dup++;
+            continue;
+          }
+          seen.add(url);
+          out.push(url);
+        }
+        return { urls: out, dup };
+      };
+      const fname = (t, fb) =>
+        (String(t || "")
+          .replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 80) || fb) + ".mp4";
+
+      console.assert(
+        parseLinks("【a】 https://b23.tv/X\n\nb23.tv/X\nhttps://b23.tv/Y").urls
+          .length === 2 &&
+          parseLinks("【a】 https://b23.tv/X\nb23.tv/X").dup === 1 &&
+          fname("a/b:c", "fb") === "a b c.mp4",
+      );
+
+      let items = [];
+      let running = false;
+      let stopFlag = false;
+
+      window.addEventListener("beforeunload", (e) => {
+        if (!running) return;
+        e.preventDefault();
+        e.returnValue = "";
+      });
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const setBusy = (busy) => {
+        running = busy;
+        $("links").disabled = busy;
+        $("start").disabled = busy;
+        $("clear").disabled = busy;
+        $("retryFailed").disabled = busy;
+        $("stop").hidden = !busy;
+        if (busy) $("stop").disabled = false;
+      };
+
+      function triggerDownload(href, name) {
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = name;
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function renderItem(it, idx) {
+        let li = it.el;
+        if (!li) {
+          li = document.createElement("li");
+          li.className = "item";
+          const main = document.createElement("div");
+          main.className = "item-main";
+          const title = document.createElement("div");
+          title.className = "item-title";
+          const status = document.createElement("div");
+          status.className = "item-status";
+          main.append(title, status);
+          const dl = document.createElement("a");
+          dl.className = "btn";
+          dl.textContent = "Tải lại";
+          dl.hidden = true;
+          li.append(main, dl);
+          it.el = li;
+          it.titleEl = title;
+          it.statusEl = status;
+          it.dlEl = dl;
+          $("list").appendChild(li);
+        }
+        it.titleEl.textContent = `${idx + 1}. ${it.title || it.url}`;
+        it.statusEl.textContent = it.msg;
+        it.statusEl.className =
+          "item-status" + (it.state === "ok" ? " ok" : it.state === "err" ? " err" : "");
+        if (it.dlUrl) {
+          it.dlEl.href = it.dlUrl;
+          it.dlEl.download = it.file;
+          it.dlEl.hidden = false;
+        } else {
+          it.dlEl.hidden = true;
+        }
+      }
+
+      function updateSummary(dup = 0) {
+        const ok = items.filter((x) => x.state === "ok").length;
+        const err = items.filter((x) => x.state === "err").length;
+        const pending = items.length - ok - err;
+        const parts = [`Tổng ${items.length}`];
+        if (dup) parts.push(`bỏ ${dup} trùng`);
+        parts.push(`xong ${ok}`, `lỗi ${err}`);
+        if (pending && running) parts.push(`còn ${pending}`);
+        $("summary").textContent = items.length ? parts.join(" • ") : "";
+        $("retryFailed").hidden = err === 0;
+      }
+
+      async function runQueue(targets, dup = 0) {
+        if (!targets.length || running) return;
+        stopFlag = false;
+        setBusy(true);
+        for (let k = 0; k < targets.length; k++) {
+          if (stopFlag) break;
+          const it = targets[k];
+          const idx = items.indexOf(it);
+          it.state = "loading";
+          it.msg = "Đang lấy thông tin video...";
+          renderItem(it, idx);
+          updateSummary(dup);
+          try {
+            const r = await fetch(`/api/bilibili?url=${encodeURIComponent(it.url)}`);
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok || !j.videoUrl) throw new Error(j.error || "Lỗi " + r.status);
+            it.title = j.title || it.url;
+            it.file = fname(j.title, `bilibili-${idx + 1}`);
+            it.dlUrl =
+              j.videoUrl +
+              (j.videoUrl.includes("?") ? "&" : "?") +
+              "dl=1&name=" +
+              encodeURIComponent(it.file);
+            it.state = "ok";
+            it.msg = j.duration
+              ? `Đã gọi tải (${Math.floor(j.duration)}s)`
+              : "Đã gọi tải";
+            renderItem(it, idx);
+            triggerDownload(it.dlUrl, it.file);
+          } catch (e) {
+            it.state = "err";
+            it.msg = "Lỗi: " + e.message;
+            renderItem(it, idx);
+          }
+          updateSummary(dup);
+          if (k < targets.length - 1 && !stopFlag) await sleep(DELAY_MS);
+        }
+        setBusy(false);
+        updateSummary(dup);
+        if (stopFlag) $("summary").textContent += " • Đã dừng";
+      }
+
+      $("start").onclick = () => {
+        const { urls, dup } = parseLinks($("links").value);
+        if (!urls.length) {
+          $("summary").textContent = "Chưa có link nào.";
+          $("links").focus();
+          return;
+        }
+        $("list").innerHTML = "";
+        items = urls.map((url) => ({
+          url,
+          title: "",
+          file: "",
+          dlUrl: "",
+          state: "pending",
+          msg: "Chờ...",
+        }));
+        items.forEach(renderItem);
+        updateSummary(dup);
+        runQueue(items, dup);
+      };
+
+      $("retryFailed").onclick = () => {
+        const failed = items.filter((x) => x.state === "err");
+        runQueue(failed, 0);
+      };
+
+      $("stop").onclick = () => {
+        stopFlag = true;
+        $("stop").disabled = true;
+      };
+
+      $("clear").onclick = () => {
+        if (running) return;
+        $("links").value = "";
+        $("list").innerHTML = "";
+        items = [];
+        updateSummary(0);
+        $("links").focus();
+      };
+    </script>
+  </body>
+</html>

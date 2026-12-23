@@ -21,8 +21,9 @@ module.exports = async (req, res) => {
       if (v) res.setHeader(k, v);
     }
     if (req.query.dl) {
-      const name = String(req.query.name || 'file').replace(/[^\w.-]/g, '_');
-      res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+      const raw = String(req.query.name || 'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim() || 'file';
+      const ascii = raw.replace(/[^\w.-]/g, '_');
+      res.setHeader('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(raw)}`);
     }
     if (!r.body) return res.end();
     Readable.fromWeb(r.body).pipe(res); // stream, tránh giới hạn body 4.5MB

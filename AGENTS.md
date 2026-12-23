@@ -59,6 +59,7 @@
 - Empty-state bước 1–2: `biliHint` ("Dán link video Bilibili...") và `tkHint` ("Dán link TikTok hoặc chọn tệp MP3...") hiện khi bước chưa có dữ liệu, ẩn khi đã tải hoặc đang bận; bật/tắt trong `refresh()`.
 - Preview media có `aria-label`: "Xem trước video Bilibili", "Nghe trước MP3", "Xem trước video đã ghép".
 - Nhập/dán link Bilibili (`#biliUrl`, nút Dán `data-paste="biliUrl"`, `biliGo`, và `api/bilibili.js`) tự lọc lấy URL `bilibili.com`/`b23.tv` từ văn bản chia sẻ (vd `【...】 https://b23.tv/...`) qua `cleanBiliUrl` rồi tải tự động khi bấm Dán.
+- Trang tách riêng `batch.html` (link `<a href="/batch.html">` trên header `index.html`, không đụng logic ghép): dán nhiều link Bilibili (mỗi dòng 1 link, tự lọc + bỏ trùng), gọi `/api/bilibili` tuần tự cách nhau 1.5s để hạn chế 412, tải thẳng qua `/api/proxy?u=...&dl=1&name=...` không giữ Blob trong RAM, có Dừng và Thử lại mục lỗi. `api/proxy.js` đặt thêm `filename*=UTF-8''` cho `Content-Disposition` để giữ tiêu đề gốc khi tải.
 
 ## Kiểm tra
 
