@@ -154,11 +154,20 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 12px;
         padding: 10px 12px;
         border: 1px solid var(--line);
         border-radius: 10px;
         background: var(--bg);
+      }
+      .item-video {
+        width: 220px;
+        aspect-ratio: 16 / 9;
+        object-fit: contain;
+        border-radius: 8px;
+        flex-shrink: 0;
+        background: #000;
+        border: 1px solid var(--line);
       }
       .item-main {
         min-width: 0;
@@ -179,10 +188,13 @@
       .item-status.err {
         color: var(--err);
       }
-      @media (max-width: 520px) {
+      @media (max-width: 560px) {
         .item {
           flex-direction: column;
           align-items: flex-start;
+        }
+        .item-video {
+          width: 100%;
         }
       }
     </style>
@@ -201,16 +213,15 @@
         spellcheck="false"
       ></textarea>
       <div class="actions">
-        <button id="start" type="button" class="primary">Tải tất cả</button>
+        <button id="start" type="button" class="primary">Lấy danh sách</button>
         <button id="retryFailed" type="button" hidden>Thử lại mục lỗi</button>
         <button id="stop" type="button" hidden>Dừng</button>
         <button id="clear" type="button" class="ghost">Xóa</button>
       </div>
       <div class="hint">
-        Tự lọc link từ văn bản chia sẻ và bỏ dòng trùng. Tải tuần tự cách nhau
-        1.5s để hạn chế Bilibili trả 412; không giữ file trong RAM. Nếu trình
-        duyệt hỏi quyền tải nhiều tệp, chọn Cho phép hoặc bấm <b>Tải lại</b>
-        từng dòng.
+        Tự lọc link từ văn bản chia sẻ và bỏ dòng trùng. Lấy thông tin tuần tự
+        cách nhau 1.5s để hạn chế Bilibili trả 412; không tự tải và không giữ
+        file trong RAM. Muốn tải video nào thì bấm <b>Tải</b> ở dòng đó.
       </div>
       <div
         id="summary"
@@ -289,21 +300,21 @@
         if (busy) $("stop").disabled = false;
       };
 
-      function triggerDownload(href, name) {
-        const a = document.createElement("a");
-        a.href = href;
-        a.download = name;
-        a.rel = "noopener";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
-
       function renderItem(it, idx) {
         let li = it.el;
         if (!li) {
           li = document.createElement("li");
           li.className = "item";
+          const video = document.createElement("video");
+          video.className = "item-video";
+          video.controls = true;
+          video.playsInline = true;
+          video.preload = "none";
+          video.hidden = true;
+          video.onplay = () =>
+            items.forEach((o) => {
+              if (o.videoEl && o.videoEl !== video) o.videoEl.pause();
+            });
           const main = document.createElement("div");
           main.className = "item-main";
           const title = document.createElement("div");
@@ -313,14 +324,27 @@
           main.append(title, status);
           const dl = document.createElement("a");
           dl.className = "btn";
-          dl.textContent = "Tải lại";
+          dl.textContent = "Tải";
           dl.hidden = true;
-          li.append(main, dl);
+          li.append(video, main, dl);
           it.el = li;
+          it.videoEl = video;
           it.titleEl = title;
           it.statusEl = status;
           it.dlEl = dl;
           $("list").appendChild(li);
+        }
+        if (it.videoUrl) {
+          if (it.cover) it.videoEl.poster = it.cover;
+          if (it.videoEl.getAttribute("src") !== it.videoUrl)
+            it.videoEl.src = it.videoUrl;
+          it.videoEl.setAttribute(
+            "aria-label",
+            "Xem trước video Bilibili: " + (it.title || ""),
+          );
+          it.videoEl.hidden = false;
+        } else {
+          it.videoEl.hidden = true;
         }
         it.titleEl.textContent = `${idx + 1}. ${it.title || it.url}`;
         it.statusEl.textContent = it.msg;
@@ -364,6 +388,13 @@
             const j = await r.json().catch(() => ({}));
             if (!r.ok || !j.videoUrl) throw new Error(j.error || "Lỗi " + r.status);
             it.title = j.title || it.url;
+            it.cover = j.cover
+              ? "/api/proxy?u=" +
+                encodeURIComponent(
+                  String(j.cover).replace(/^http:\/\//i, "https://"),
+                )
+              : "";
+            it.videoUrl = j.videoUrl;
             it.file = fname(j.title, `bilibili-${idx + 1}`);
             it.dlUrl =
               j.videoUrl +
@@ -372,10 +403,9 @@
               encodeURIComponent(it.file);
             it.state = "ok";
             it.msg = j.duration
-              ? `Đã gọi tải (${Math.floor(j.duration)}s)`
-              : "Đã gọi tải";
+              ? `Sẵn sàng tải (${Math.floor(j.duration)}s)`
+              : "Sẵn sàng tải";
             renderItem(it, idx);
-            triggerDownload(it.dlUrl, it.file);
           } catch (e) {
             it.state = "err";
             it.msg = "Lỗi: " + e.message;
@@ -400,6 +430,8 @@
         items = urls.map((url) => ({
           url,
           title: "",
+          cover: "",
+          videoUrl: "",
           file: "",
           dlUrl: "",
           state: "pending",
