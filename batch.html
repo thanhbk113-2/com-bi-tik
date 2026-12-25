@@ -142,6 +142,27 @@
         color: var(--muted);
         font-size: 0.88rem;
       }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .bar label {
+        margin: 0;
+      }
+      .bar-btns {
+        display: flex;
+        gap: 8px;
+      }
+      .bar-btns button {
+        padding: 6px 12px;
+        font-size: 0.9rem;
+      }
+      .list-head {
+        margin-top: 10px;
+      }
       .list {
         list-style: none;
         padding: 0;
@@ -206,7 +227,13 @@
     </header>
 
     <section>
-      <label for="links">Danh sách link Bilibili (mỗi dòng 1 link)</label>
+      <div class="bar" style="margin-bottom: 8px">
+        <label for="links">Danh sách link Bilibili (mỗi dòng 1 link)</label>
+        <div class="bar-btns">
+          <button id="pasteLinks" type="button">Dán</button>
+          <button id="clearLinks" type="button" class="ghost">Xóa link</button>
+        </div>
+      </div>
       <textarea
         id="links"
         placeholder="https://b23.tv/JMbsHBr&#10;【Tiêu đề】 https://b23.tv/...&#10;https://www.bilibili.com/video/BV..."
@@ -216,20 +243,26 @@
         <button id="start" type="button" class="primary">Lấy danh sách</button>
         <button id="retryFailed" type="button" hidden>Thử lại mục lỗi</button>
         <button id="stop" type="button" hidden>Dừng</button>
-        <button id="clear" type="button" class="ghost">Xóa</button>
+        <button id="clear" type="button" class="ghost">Xóa tất cả</button>
       </div>
       <div class="hint">
         Tự lọc link từ văn bản chia sẻ và bỏ dòng trùng. Lấy thông tin tuần tự
         cách nhau 1.5s để hạn chế Bilibili trả 412; không tự tải và không giữ
-        file trong RAM. Muốn tải video nào thì bấm <b>Tải</b> ở dòng đó.
+        file trong RAM. Bấm <b>Tải</b> từng dòng hoặc <b>Tải tất cả</b> (nếu
+        trình duyệt hỏi quyền tải nhiều tệp, chọn Cho phép).
       </div>
-      <div
-        id="summary"
-        class="hint"
-        style="margin-top: 8px; font-weight: 600"
-        role="status"
-        aria-live="polite"
-      ></div>
+      <div class="bar list-head">
+        <div
+          id="summary"
+          class="hint"
+          style="font-weight: 600"
+          role="status"
+          aria-live="polite"
+        ></div>
+        <button id="dlAll" type="button" class="primary" hidden>
+          Tải tất cả
+        </button>
+      </div>
       <ul id="list" class="list"></ul>
     </section>
 
@@ -300,9 +333,12 @@
       const setBusy = (busy) => {
         running = busy;
         $("links").disabled = busy;
+        $("pasteLinks").disabled = busy;
+        $("clearLinks").disabled = busy;
         $("start").disabled = busy;
         $("clear").disabled = busy;
         $("retryFailed").disabled = busy;
+        $("dlAll").disabled = busy;
         $("stop").hidden = !busy;
         if (busy) $("stop").disabled = false;
       };
@@ -376,6 +412,8 @@
         if (pending && running) parts.push(`còn ${pending}`);
         $("summary").textContent = items.length ? parts.join(" • ") : "";
         $("retryFailed").hidden = err === 0;
+        $("dlAll").hidden = ok === 0;
+        $("dlAll").textContent = `Tải tất cả (${ok})`;
       }
 
       async function runQueue(targets, dup = 0) {
@@ -454,6 +492,54 @@
         const pos = start + next.length;
         el.setSelectionRange(pos, pos);
       });
+
+      $("pasteLinks").onclick = async () => {
+        if (running) return;
+        const el = $("links");
+        try {
+          const raw = (await navigator.clipboard.readText()).trim();
+          if (!raw) {
+            el.focus();
+            return;
+          }
+          const extracted = extractBiliUrls(raw);
+          const text = extracted.length ? extracted.join("\n") : raw;
+          el.value = el.value.trim() ? el.value.trimEnd() + "\n" + text : text;
+          el.focus();
+          el.scrollTop = el.scrollHeight;
+        } catch {
+          el.focus();
+          $("summary").textContent =
+            "Trình duyệt chặn đọc clipboard. Nhấn vào ô link rồi Ctrl+V.";
+        }
+      };
+
+      $("clearLinks").onclick = () => {
+        if (running) return;
+        $("links").value = "";
+        $("links").focus();
+      };
+
+      $("dlAll").onclick = async () => {
+        const ready = items.filter((x) => x.dlUrl);
+        if (!ready.length || running) return;
+        $("dlAll").disabled = true;
+        for (let i = 0; i < ready.length; i++) {
+          const it = ready[i];
+          if (!items.includes(it)) break;
+          const a = document.createElement("a");
+          a.href = it.dlUrl;
+          a.download = it.file;
+          a.rel = "noopener";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          it.msg = it.msg.replace(/^Sẵn sàng tải/, "Đã gọi tải");
+          renderItem(it, items.indexOf(it));
+          if (i < ready.length - 1) await sleep(400);
+        }
+        $("dlAll").disabled = running;
+      };
 
       $("start").onclick = () => {
         const { urls, dup } = parseLinks($("links").value);
