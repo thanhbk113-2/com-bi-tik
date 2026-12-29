@@ -464,16 +464,31 @@
         if (stopFlag) $("summary").textContent += " • Đã dừng";
       }
 
-      let pasteFallback = false;
+      function splitMultiLinkLines(el) {
+        const lines = el.value.split("\n");
+        let changed = false;
+        let caret = -1;
+        const out = [];
+        for (const line of lines) {
+          const found = extractBiliUrls(line);
+          if (found.length > 1) {
+            out.push(...found);
+            changed = true;
+            caret = out.join("\n").length;
+          } else {
+            out.push(line);
+          }
+        }
+        if (!changed) return;
+        el.value = out.join("\n");
+        const pos = caret >= 0 ? caret : el.value.length;
+        el.setSelectionRange(pos, pos);
+        if (pos === el.value.length) el.scrollTop = el.scrollHeight;
+      }
 
       $("links").addEventListener("paste", (e) => {
-        if (!e.clipboardData) {
-          // mobile: clipboardData không có trong sự kiện paste, chờ input để xuống dòng
-          pasteFallback = true;
-          return;
-        }
-        const raw = e.clipboardData.getData("text");
-        if (!raw) return;
+        const raw = e.clipboardData && e.clipboardData.getData("text");
+        if (!raw) return; // mobile không có/rỗng clipboardData => input tự tách dòng
         const extracted = extractBiliUrls(raw);
         if (!extracted.length) return;
         const el = $("links");
@@ -500,29 +515,15 @@
         el.setSelectionRange(pos, pos);
       });
 
-      // mobile: khi paste thủ công mà clipboardData không đọc được,
-      // tự xuống dòng nếu 1 dòng vừa dán chứa nhiều link
-      $("links").addEventListener("input", () => {
-        if (!pasteFallback) return;
-        pasteFallback = false;
-        const el = $("links");
-        const lines = el.value.split("\n");
-        let changed = false;
-        const out = [];
-        for (const line of lines) {
-          const found = extractBiliUrls(line);
-          if (found.length > 1) {
-            out.push(...found);
-            changed = true;
-          } else {
-            out.push(line);
-          }
-        }
-        if (!changed) return;
-        el.value = out.join("\n");
-        el.setSelectionRange(el.value.length, el.value.length);
-        el.scrollTop = el.scrollHeight;
+      // Chạy trực tiếp trên input/compositionend để bắt cả paste qua thanh clipboard
+      // bàn phím điện thoại (không bắn paste event hoặc clipboardData.getData trả rỗng)
+      $("links").addEventListener("input", (e) => {
+        if (e && e.isComposing) return;
+        splitMultiLinkLines($("links"));
       });
+      $("links").addEventListener("compositionend", () =>
+        splitMultiLinkLines($("links")),
+      );
 
       $("pasteLinks").onclick = async () => {
         if (running) return;
