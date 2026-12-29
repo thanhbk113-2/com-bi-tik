@@ -464,8 +464,15 @@
         if (stopFlag) $("summary").textContent += " • Đã dừng";
       }
 
+      let pasteFallback = false;
+
       $("links").addEventListener("paste", (e) => {
-        const raw = e.clipboardData && e.clipboardData.getData("text");
+        if (!e.clipboardData) {
+          // mobile: clipboardData không có trong sự kiện paste, chờ input để xuống dòng
+          pasteFallback = true;
+          return;
+        }
+        const raw = e.clipboardData.getData("text");
         if (!raw) return;
         const extracted = extractBiliUrls(raw);
         if (!extracted.length) return;
@@ -491,6 +498,30 @@
         el.value = before + next + after;
         const pos = start + next.length;
         el.setSelectionRange(pos, pos);
+      });
+
+      // mobile: khi paste thủ công mà clipboardData không đọc được,
+      // tự xuống dòng nếu 1 dòng vừa dán chứa nhiều link
+      $("links").addEventListener("input", () => {
+        if (!pasteFallback) return;
+        pasteFallback = false;
+        const el = $("links");
+        const lines = el.value.split("\n");
+        let changed = false;
+        const out = [];
+        for (const line of lines) {
+          const found = extractBiliUrls(line);
+          if (found.length > 1) {
+            out.push(...found);
+            changed = true;
+          } else {
+            out.push(line);
+          }
+        }
+        if (!changed) return;
+        el.value = out.join("\n");
+        el.setSelectionRange(el.value.length, el.value.length);
+        el.scrollTop = el.scrollHeight;
       });
 
       $("pasteLinks").onclick = async () => {
